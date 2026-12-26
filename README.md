@@ -46,11 +46,11 @@ Status codes, response bodies, and error codes are compared automatically.
 
 ### Test Coverage
 
-53 tests across 6 endpoint groups:
+55 tests across 6 endpoint groups:
 
 | Group | Endpoints | Tests |
 |-------|-----------|-------|
-| Subjects | `/subjects`, `/subjects/{subject}/versions/*`, `/subjects/{subject}` | 23 |
+| Subjects | `/subjects`, `/subjects/{subject}/versions/*`, `/subjects/{subject}` | 25 |
 | Schemas | `/schemas/ids/{id}/*` | 7 |
 | Compatibility | `/compatibility/subjects/{subject}/versions/{version}` | 3 |
 | Config | `/config`, `/config/{subject}` | 7 |
@@ -147,7 +147,7 @@ The following behavioral differences between Confluent and Apicurio are tracked 
 - Invalid schema syntax not validated in compatibility checks (200 vs 422)
 - Invalid compatibility level returns 500 instead of 422
 - Invalid mode returns 400 instead of 422
-- POST version lookup returns 405 (endpoint not fully supported)
+- Schema lookup by content uses `POST /subjects/{subject}`. Confluent returns 405 for the separate POST to `/subjects/{subject}/versions/{version}`, while Apicurio checks the supplied content against that version.
 - `referencedBy` on nonexistent subject returns 200 (empty list) instead of 404
 - Schema registration response may not include `version` field
 
