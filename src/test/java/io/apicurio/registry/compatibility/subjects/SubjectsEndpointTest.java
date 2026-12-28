@@ -1,6 +1,7 @@
 package io.apicurio.registry.compatibility.subjects;
 
 import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.AfterEach;
@@ -247,49 +248,78 @@ class SubjectsEndpointTest extends AbstractCompatibilityTest {
         }
     }
 
+    private DualResponse lookup(String path, String body) {
+        DualResponse registered = registerSchema(subject(), SchemaFixtures.BASIC_RECORD);
+        assertEquals(200, registered.confluent().statusCode());
+        assertEquals(200, registered.apicurio().statusCode());
+
+        Response confluent = given()
+                .contentType(config.SCHEMA_REGISTRY_CONTENT_TYPE)
+                .body(body)
+                .post(confluentUrl() + path, subject());
+        Response apicurio = given()
+                .contentType(config.SCHEMA_REGISTRY_CONTENT_TYPE)
+                .body(body)
+                .post(apicurioUrl() + path, subject());
+        return new DualResponse(confluent, apicurio);
+    }
+
+    @Nested
+    @DisplayName("POST /subjects/{subject}")
+    class LookupByContent {
+
+        @Test
+        @DisplayName("Looks up a registered schema by content")
+        void lookupByContent() {
+            String body = schemaBody(SchemaFixtures.BASIC_RECORD);
+            DualResponse result = lookup("/subjects/{subject}", body);
+
+            assertEquals(200, result.confluent().statusCode());
+            assertEquals(200, result.apicurio().statusCode());
+            assertCompatibility("lookupByContent", "POST", "/subjects/{subject}",
+                    result.confluent(), result.apicurio(), body);
+        }
+
+        @Test
+        @DisplayName("Returns 404 for unregistered content under an existing subject")
+        void lookupByContent_unregisteredSchema() {
+            String body = schemaBody(SchemaFixtures.SIMPLE_STRING);
+            DualResponse result = lookup("/subjects/{subject}", body);
+
+            assertEquals(404, result.confluent().statusCode());
+            assertEquals(404, result.apicurio().statusCode());
+            assertCompatibility("lookupByContent_unregisteredSchema", "POST", "/subjects/{subject}",
+                    result.confluent(), result.apicurio(), body);
+        }
+    }
+
     @Nested
     @DisplayName("POST /subjects/{subject}/versions/{version}")
     class LookupVersion {
 
         @Test
-        @DisplayName("Looks up schema version by schema content")
+        @DisplayName("Checks registered content at a specific version")
         void lookupVersion() {
-            registerSchema(subject(), SchemaFixtures.BASIC_RECORD);
-
             String body = schemaBody(SchemaFixtures.BASIC_RECORD);
+            DualResponse result = lookup("/subjects/{subject}/versions/1", body);
 
-            Response confluent = given()
-                    .contentType(config.SCHEMA_REGISTRY_CONTENT_TYPE)
-                    .body(body)
-                    .post(confluentUrl() + "/subjects/{subject}/versions/1", subject());
-            Response apicurio = given()
-                    .contentType(config.SCHEMA_REGISTRY_CONTENT_TYPE)
-                    .body(body)
-                    .post(apicurioUrl() + "/subjects/{subject}/versions/1", subject());
-
-            // Apicurio returns 405 on POST version lookup
-            assertCompatibility("lookupVersion", "POST",
-                    "/subjects/{subject}/versions/{version}", confluent, apicurio, false, body);
+            // Confluent can reject the version-specific POST with 405. Keep the difference in the report.
+            assertThat(result.confluent().statusCode()).isIn(200, 405);
+            assertEquals(200, result.apicurio().statusCode());
+            assertCompatibility("lookupVersion", "POST", "/subjects/{subject}/versions/{version}",
+                    result.confluent(), result.apicurio(), false, body);
         }
 
         @Test
-        @DisplayName("Returns 404 when looking up unregistered schema")
+        @DisplayName("Checks unregistered content at a specific version")
         void lookupVersion_unregisteredSchema() {
-            registerSchema(subject(), SchemaFixtures.BASIC_RECORD);
-
             String body = schemaBody(SchemaFixtures.SIMPLE_STRING);
+            DualResponse result = lookup("/subjects/{subject}/versions/1", body);
 
-            Response confluent = given()
-                    .contentType(config.SCHEMA_REGISTRY_CONTENT_TYPE)
-                    .body(body)
-                    .post(confluentUrl() + "/subjects/{subject}/versions/1", subject());
-            Response apicurio = given()
-                    .contentType(config.SCHEMA_REGISTRY_CONTENT_TYPE)
-                    .body(body)
-                    .post(apicurioUrl() + "/subjects/{subject}/versions/1", subject());
-
-            assertCompatibility("lookupVersion_unregisteredSchema", "POST",
-                    "/subjects/{subject}/versions/{version}", confluent, apicurio, body);
+            assertThat(result.confluent().statusCode()).isIn(404, 405);
+            assertEquals(404, result.apicurio().statusCode());
+            assertCompatibility("lookupVersion_unregisteredSchema", "POST", "/subjects/{subject}/versions/{version}",
+                    result.confluent(), result.apicurio(), false, body);
         }
     }
 
