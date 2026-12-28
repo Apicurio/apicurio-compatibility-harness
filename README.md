@@ -46,7 +46,7 @@ Status codes, response bodies, and error codes are compared automatically.
 
 ### Test Coverage
 
-55 tests across 6 endpoint groups:
+The table lists 53 tests across six endpoint groups.
 
 | Group | Endpoints | Tests |
 |-------|-----------|-------|
@@ -56,6 +56,8 @@ Status codes, response bodies, and error codes are compared automatically.
 | Config | `/config`, `/config/{subject}` | 7 |
 | Mode | `/mode` | 4 |
 | Error Codes | Cross-cutting error code parity | 7 |
+
+Two additional tests compare the OpenAPI specifications and send example requests to both registries. A single test can produce multiple rows in the HTML report.
 
 ### Test Result States
 
